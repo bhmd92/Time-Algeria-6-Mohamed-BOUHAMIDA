@@ -382,10 +382,52 @@
       font-size: .9rem;
     }
 
+    .page-navigation {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      padding: 14px 18px;
+      background: #fffefa;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 8px 24px #233b370d;
+    }
+
+    .page-navigation button {
+      min-width: 110px;
+      padding: 9px 14px;
+      color: #fff;
+      background: var(--teal);
+      border: 0;
+      border-radius: 10px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .page-navigation button:hover:not(:disabled) {
+      background: var(--ink);
+    }
+
+    .page-navigation button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .page-number {
+      color: var(--muted);
+      font-weight: 700;
+      text-align: center;
+    }
+
     @media (max-width: 600px) {
       .page { margin: 16px auto; }
       .navigation button { min-width: 90px; }
-      .converter-grid, .author { grid-template-columns: 1fr; }
+      .converter-grid,
+      .author { grid-template-columns: 1fr; }
+      .page-navigation button { min-width: 90px; }
     }
   </style>
 </head>
@@ -589,17 +631,30 @@
       </section>
     </main>
 
-    <footer>نظرية استدارة الزمان — 10 ماي 2010</footer>
+    <footer>
+      <div>نظرية استدارة الزمان — 10 ماي 2010</div>
+      <nav class="page-navigation" aria-label="التنقل بين الصفحات">
+        <button type="button" id="previousPage">السابق ←</button>
+        <span class="page-number" id="pageNumber" aria-live="polite">الصفحة 1 من 7</span>
+        <button type="button" id="nextPage">→ التالي</button>
+      </nav>
+    </footer>
   </div>
 
   <script>
-    // التنقل بين الأقسام وإظهار قسم واحد في كل مرة.
-    const navButtons = document.querySelectorAll(".navigation button");
-    const views = document.querySelectorAll(".view");
+    // التنقل بين الأقسام وأزرار السابق/التالي.
+    const navButtons = [...document.querySelectorAll(".navigation button")];
+    const views = [...document.querySelectorAll(".view")];
+    const previousButton = document.getElementById("previousPage");
+    const nextButton = document.getElementById("nextPage");
+    const pageNumber = document.getElementById("pageNumber");
 
     function showPage(pageId) {
-      views.forEach(view => {
-        view.classList.toggle("active", view.id === pageId);
+      const pageIndex = views.findIndex(view => view.id === pageId);
+      if (pageIndex === -1) return;
+
+      views.forEach((view, index) => {
+        view.classList.toggle("active", index === pageIndex);
       });
 
       navButtons.forEach(button => {
@@ -610,6 +665,10 @@
         }
       });
 
+      pageNumber.textContent = `الصفحة ${pageIndex + 1} من ${views.length}`;
+      previousButton.disabled = pageIndex === 0;
+      nextButton.disabled = pageIndex === views.length - 1;
+
       history.replaceState(null, "", `#${pageId}`);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -618,10 +677,22 @@
       button.addEventListener("click", () => showPage(button.dataset.page));
     });
 
+    previousButton.addEventListener("click", () => {
+      const currentIndex = views.findIndex(view => view.classList.contains("active"));
+      if (currentIndex > 0) showPage(views[currentIndex - 1].id);
+    });
+
+    nextButton.addEventListener("click", () => {
+      const currentIndex = views.findIndex(view => view.classList.contains("active"));
+      if (currentIndex < views.length - 1) showPage(views[currentIndex + 1].id);
+    });
+
     const initialPage = location.hash.slice(1);
-    if (document.getElementById(initialPage)?.classList.contains("view")) {
-      showPage(initialPage);
-    }
+    showPage(
+      document.getElementById(initialPage)?.classList.contains("view")
+        ? initialPage
+        : "home"
+    );
 
     // أرقام الساعة التناظرية.
     const numerals = document.getElementById("numerals");
@@ -700,7 +771,14 @@
       }
 
       const elapsedDays = (selectedDate.getTime() - startDate.getTime()) / millisecondsPerDay;
-      showResult(dateResult, `${(elapsedDays * 0.001).toFixed(3)} مليون سنة في الماضي`);
+      const formattedValue = (elapsedDays * 0.001).toFixed(3);
+      const weekday = weekdays[selectedDate.getDay()];
+      const monthName = months[selectedDate.getMonth()];
+
+      showResult(
+        dateResult,
+        `يوم ${weekday} ${day} ${monthName} ${year} يوافق ${formattedValue} مليون سنة في الماضي`
+      );
     });
 
     millionsInput.addEventListener("input", () => {
@@ -743,7 +821,11 @@
     });
 
     const currentTime = new Date();
-    const today = new Date(currentTime.getFullYear(), currentTime.getMonth(), currentTime.getDate());
+    const today = new Date(
+      currentTime.getFullYear(),
+      currentTime.getMonth(),
+      currentTime.getDate()
+    );
 
     if (today >= startDate) {
       dateInput.value = [
