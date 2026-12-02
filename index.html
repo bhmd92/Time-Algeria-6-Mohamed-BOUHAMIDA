@@ -165,14 +165,28 @@
       font-size: .9rem;
     }
 
+    .date-line {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .date-line .today-label {
+      white-space: nowrap;
+    }
+
+    .date-line .today-date {
+      margin: 0;
+    }
+
     .today-date {
-      margin: 2px 0 8px;
       color: var(--teal);
-      font-size: clamp(1.25rem, 3vw, 1.75rem);
+      font-size: clamp(1.15rem, 3vw, 1.5rem);
       font-weight: 800;
     }
 
-    .past-calendar { margin: 0; }
+    .past-calendar { margin: 12px 0 0; }
     .past-calendar strong { color: var(--teal); font-size: 1.1rem; }
 
     .live-counter {
@@ -291,10 +305,7 @@
       border-radius: 14px;
     }
 
-    .example {
-      border-right: 4px solid var(--teal);
-    }
-
+    .example { border-right: 4px solid var(--teal); }
     .example strong { color: var(--teal); }
 
     .claim {
@@ -453,16 +464,23 @@
     <main>
       <section class="view active" id="home">
         <div class="home-hero">
-          <h2>مرحبًا بكم</h2>
           <p class="byline">قراءة في اتجاه الزمن وموقع الإنسان من الماضي والحاضر.</p>
 
           <div class="today-panel" aria-label="التاريخ والعداد والساعات">
             <div>
-              <div class="today-label">التاريخ الميلادي اليوم</div>
-              <div class="today-date" id="todayDate">جارٍ تحميل التاريخ...</div>
+              <div class="date-line">
+                <span class="today-label">التاريخ الميلادي اليوم:</span>
+                <span class="today-date" id="todayDate">جارٍ تحميل التاريخ...</span>
+              </div>
+
+              <div class="date-line">
+                <span class="today-label">التاريخ الهجري:</span>
+                <span class="today-date">22 جمادى الآخرة 1448</span>
+              </div>
+
               <p class="past-calendar">
                 تقويم السفر إلى الماضي:
-                <strong>6.046 مليون سنة في الماضي</strong>
+                <strong id="pastCalendar">6.050 مليون سنة في الماضي</strong>
               </p>
             </div>
 
@@ -480,6 +498,7 @@
                 <div class="hand second" id="secondHand"></div>
                 <div class="clock-center"></div>
               </div>
+
               <div class="digital-wrap">
                 <div class="digital-label">الساعة المحلية</div>
                 <div class="digital-clock" id="digitalClock">00:00:00</div>
@@ -642,7 +661,7 @@
   </div>
 
   <script>
-    // التنقل بين الأقسام وأزرار السابق/التالي.
+    // التنقل بين الأقسام وأزرار السابق والتالي.
     const navButtons = [...document.querySelectorAll(".navigation button")];
     const views = [...document.querySelectorAll(".view")];
     const previousButton = document.getElementById("previousPage");
@@ -703,15 +722,22 @@
       const numeral = document.createElement("span");
       numeral.className = "numeral";
       numeral.textContent = number;
+
       const angle = (number * 30 - 90) * Math.PI / 180;
       numeral.style.left = `${center + Math.cos(angle) * radius}px`;
       numeral.style.top = `${center + Math.sin(angle) * radius}px`;
       numerals.appendChild(numeral);
     }
 
-    const weekdays = ["الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-    const months = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-      "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+    const weekdays = [
+      "الأحد", "الإثنين", "الثلاثاء", "الأربعاء",
+      "الخميس", "الجمعة", "السبت"
+    ];
+
+    const months = [
+      "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+      "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+    ];
 
     const startDate = new Date(2010, 4, 10, 0, 0, 0);
     const millisecondsPerDay = 24 * 60 * 60 * 1000;
@@ -733,12 +759,18 @@
 
       document.getElementById("hourHand").style.transform =
         `translateX(-50%) rotate(${((hours % 12) + minutes / 60) * 30}deg)`;
+
       document.getElementById("minuteHand").style.transform =
         `translateX(-50%) rotate(${(minutes + seconds / 60) * 6}deg)`;
+
       document.getElementById("secondHand").style.transform =
         `translateX(-50%) rotate(${seconds * 6}deg)`;
 
-      const elapsedDays = Math.max(0, (now.getTime() - startDate.getTime()) / millisecondsPerDay);
+      const elapsedDays = Math.max(
+        0,
+        (now.getTime() - startDate.getTime()) / millisecondsPerDay
+      );
+
       document.getElementById("pastCounter").textContent =
         (elapsedDays * 0.001).toFixed(8);
     }
@@ -746,6 +778,11 @@
     function showResult(element, message, isError = false) {
       element.textContent = message;
       element.classList.toggle("error", isError);
+    }
+
+    // عرض حتى 3 خانات عشرية مع حذف الأصفار غير الضرورية.
+    function formatMillions(value) {
+      return value.toFixed(3).replace(/\.?0+$/, "");
     }
 
     const dateInput = document.getElementById("gregorianDate");
@@ -757,6 +794,7 @@
 
     dateInput.addEventListener("input", () => {
       const value = dateInput.value;
+
       if (!value) {
         showResult(dateResult, "");
         return;
@@ -766,12 +804,18 @@
       const selectedDate = new Date(year, month - 1, day, 0, 0, 0);
 
       if (selectedDate < startDate) {
-        showResult(dateResult, "لا يمكن التحويل إلى تاريخ يسبق 10 ماي 2010.", true);
+        showResult(
+          dateResult,
+          "لا يمكن التحويل إلى تاريخ يسبق 10 ماي 2010.",
+          true
+        );
         return;
       }
 
-      const elapsedDays = (selectedDate.getTime() - startDate.getTime()) / millisecondsPerDay;
-      const formattedValue = (elapsedDays * 0.001).toFixed(3);
+      const elapsedDays =
+        (selectedDate.getTime() - startDate.getTime()) / millisecondsPerDay;
+
+      const formattedValue = formatMillions(elapsedDays * 0.001);
       const weekday = weekdays[selectedDate.getDay()];
       const monthName = months[selectedDate.getMonth()];
 
@@ -790,33 +834,43 @@
       }
 
       if (!/^\d+(?:[.,]\d{1,3})?$/.test(rawValue)) {
-        showResult(millionsResult, "أدخل رقمًا صحيحًا أو قيمة لا تتجاوز 3 خانات بعد الفاصلة.", true);
+        showResult(
+          millionsResult,
+          "أدخل رقمًا صحيحًا أو قيمة لا تتجاوز 3 خانات بعد الفاصلة.",
+          true
+        );
         return;
       }
 
       const millions = Number(rawValue.replace(",", "."));
+
       if (!Number.isFinite(millions) || millions < 0) {
         showResult(millionsResult, "أدخل قيمة صحيحة لا تقل عن صفر.", true);
         return;
       }
 
       const elapsedDays = Math.round(millions * 1000);
-      const convertedDate = new Date(startDate.getTime() + elapsedDays * millisecondsPerDay);
+      const convertedDate = new Date(
+        startDate.getTime() + elapsedDays * millisecondsPerDay
+      );
 
       if (!Number.isFinite(convertedDate.getTime())) {
-        showResult(millionsResult, "القيمة المدخلة أكبر من النطاق الذي يمكن تحويله.", true);
+        showResult(
+          millionsResult,
+          "القيمة المدخلة أكبر من النطاق الذي يمكن تحويله.",
+          true
+        );
         return;
       }
 
-      const formattedDate = new Intl.DateTimeFormat("ar", {
-        day: "numeric",
-        month: "long",
-        year: "numeric"
-      }).format(convertedDate);
+      const weekday = weekdays[convertedDate.getDay()];
+      const day = convertedDate.getDate();
+      const month = months[convertedDate.getMonth()];
+      const year = convertedDate.getFullYear();
 
       showResult(
         millionsResult,
-        `${(elapsedDays * 0.001).toFixed(3)} مليون سنة تقابل التاريخ: ${formattedDate}`
+        `${formatMillions(millions)} مليون سنة في الماضي تقابل يوم ${weekday} ${day} ${month} ${year}`
       );
     });
 
@@ -833,6 +887,7 @@
         String(today.getMonth() + 1).padStart(2, "0"),
         String(today.getDate()).padStart(2, "0")
       ].join("-");
+
       dateInput.dispatchEvent(new Event("input"));
     }
 
